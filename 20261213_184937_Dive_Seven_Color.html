@@ -1481,18 +1481,20 @@ function updateControls(now,playing){
   if(hideAfter===null)hideAfter=now+3000
   if(now>=hideAfter)hideControls()
 }
-let interval=0,nextFrame=null
+const fallbackFps=15
+let interval=0,nextFrame=null,slowSamples=0
 function resetFrames(){
   base=nextFrame=null
-  count=0
+  count=slowSamples=0
   fps.textContent=paused?'停止中':'計測中'
 }
-fpsLimit.onchange=()=>{
+function applyFpsLimit(){
   const limit=Number(fpsLimit.value)
   interval=limit>0?1000/limit:0
   resetFrames()
 }
-fpsLimit.onchange()
+fpsLimit.onchange=applyFpsLimit
+applyFpsLimit()
 try{showFps.checked=localStorage.getItem('Dive.showFps')!=='0'}catch{}
 fps.hidden=!showFps.checked
 showFps.onchange=()=>{
@@ -1552,24 +1554,50 @@ function initFlight(){
   }
   $('#palette').onchange()
   const aa=gl.getUniformLocation(program,'aaCount')
-  $('#aa').onchange=()=>{
-    gl.uniform1i(aa,Number($('#aa').value))
+  const aaSelect=$('#aa'),size=$('#size')
+  function applyAA(){
+    gl.uniform1i(aa,Number(aaSelect.value))
     dirty=true;resetFrames()
   }
-  $('#aa').onchange()
+  aaSelect.onchange=applyAA
+  applyAA()
   const names=['resolution','eye','look','settings','paint','beacon','motion','coeff','lamp','middle','detail','departure']
   const loc=names.map(k=>gl.getUniformLocation(program,k))
   function resize(){
     const aspect=innerWidth/innerHeight
-    const h=Math.min(+$('#size').value,Math.floor(4096/aspect))
+    const h=Math.min(+size.value,Math.floor(4096/aspect))
     canvas.height=h;canvas.width=Math.round(h*aspect)
     gl.viewport(0,0,canvas.width,h)
     gl.uniform2f(loc[0],canvas.width,h)
     $('#res').textContent=canvas.width+' × '+h
     dirty=true;resetFrames()
   }
-  window.onresize=$('#size').onchange=resize
+  window.onresize=size.onchange=resize
   resize()
+  function measureFrame(now){
+    if(base===null){base=now;return}
+    count++
+    if(now-base<1000)return
+    const rate=1000*count/(now-base)
+    fps.textContent=rate.toFixed(1)+' FPS'
+    count=0;base=now
+    const atFallback=Number(fpsLimit.value)===fallbackFps
+    const threshold=atFallback?10:25
+    // A deliberate 24 FPS cap would always miss the first threshold.
+    if(rate>=threshold || interval>1000/threshold){
+      slowSamples=0
+      return
+    }
+    if(++slowSamples<3)return
+    // Start a fresh measurement at 15 FPS before changing resolution.
+    if(!atFallback){
+      fpsLimit.value=String(fallbackFps)
+      applyFpsLimit()
+    }else if(size.selectedIndex>0){
+      size.selectedIndex--
+      resize()
+    }
+  }
   function draw(now){
     const waiting=audio&&audible&&audio.currentTime<soundStart
     const playing=!paused&&!waiting
@@ -1586,6 +1614,7 @@ function initFlight(){
         requestAnimationFrame(draw)
         return
       }
+      if(!document.hidden)measureFrame(now)
       // Keep fractional deadlines, e.g. alternating 2 and 3 refreshes at 24/60.
       if(nextFrame===null||now-nextFrame>=interval)nextFrame=now
       nextFrame+=interval
@@ -1606,13 +1635,6 @@ function initFlight(){
       gl.uniform4f(loc[8],0,0,0,.85*v.gap)
       gl.drawArrays(gl.TRIANGLES,0,3)
       dirty=false
-      if(playing){
-        if(base===null)base=now
-        else if(++count && now-base>=1000){
-          fps.textContent=(1000*count/(now-base)).toFixed(1)+' FPS'
-          count=0;base=now
-        }
-      }
     }
     requestAnimationFrame(draw)
   }
