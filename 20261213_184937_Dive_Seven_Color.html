@@ -1578,21 +1578,26 @@ function initFlight(){
     if(base===null){base=now;return}
     count++
     if(now-base<1000)return
-    const rate=1000*count/(now-base)
-    fps.textContent=rate.toFixed(1)+' FPS'
+    // Match the display precision so a 59.94 Hz screen can hold the 15 FPS cap.
+    const rate=(1000*count/(now-base)).toFixed(1)
+    fps.textContent=rate+' FPS'
     count=0;base=now
     const atFallback=Number(fpsLimit.value)===fallbackFps
-    const threshold=atFallback?10:25
+    const aaEnabled=aaSelect.value!=='1'
+    const threshold=!atFallback?25:aaEnabled?fallbackFps:10
     // A deliberate 24 FPS cap would always miss the first threshold.
-    if(rate>=threshold || interval>1000/threshold){
+    if(Number(rate)>=threshold || interval>1000/threshold){
       slowSamples=0
       return
     }
     if(++slowSamples<3)return
-    // Start a fresh measurement at 15 FPS before changing resolution.
+    // Each step resets the samples, even when playback starts below 10 FPS.
     if(!atFallback){
       fpsLimit.value=String(fallbackFps)
       applyFpsLimit()
+    }else if(aaEnabled){
+      aaSelect.value='1'
+      applyAA()
     }else if(size.selectedIndex>0){
       size.selectedIndex--
       resize()
