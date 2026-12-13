@@ -1,0 +1,1720 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>内宇宙 • Dive / Seven • Color</title>
+<style>
+body{margin:0;background:#040916;color:white;font:14px system-ui;overflow:hidden;color-scheme:dark}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+header,section{background:#05111fe8;border:1px solid #ffffff32;backdrop-filter:blur(16px);border-radius:16px;font-variant-numeric:tabular-nums}
+header{position:fixed;top:14px;left:14px;display:flex;align-items:center;padding:3px}
+button,select,summary{font:inherit;color:inherit;cursor:pointer;border-radius:11px;padding:8px 10px}
+button,select{background:#122437;border:1px solid #ffffff26}
+button:hover,select:hover,summary:hover{background:#224358}
+summary{display:flex;align-items:center;gap:8px;list-style:none;color:#95f5df;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:translateY(-2px) rotate(45deg)}
+details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+#size,#aa{border:0;background-color:transparent;font-size:13px}
+#size{color:#95f5df;font-weight:600}
+#size:hover,#aa:hover{background-color:#224358}option{background:#122437}
+#controls>summary{justify-content:center;width:36px;height:36px;padding:0}
+#controls>summary::after{content:none}
+#controls>summary span{font-size:11px}
+#controls[open]>summary span{transform:rotate(180deg)}
+#fps{position:absolute;left:calc(100% + 10px);white-space:nowrap;pointer-events:none;
+  font-size:12px;color:#ffffff99;text-shadow:0 1px 3px #000,0 0 6px #0009}
+@media(max-width:405px){
+  #fps{top:calc(100% + 5px);left:8px}
+  #controls[open]~#fps{display:none}
+  #size,#aa{padding:8px 5px;font-size:12px}
+}
+#showFps{flex:none;margin:0;width:16px;height:16px}
+section{position:absolute;top:calc(100% + 8px);left:0;width:min(310px,100vw - 30px);box-sizing:border-box;padding:14px;max-height:calc(100dvh - 84px);overflow:auto}
+.row,label{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.row>*{flex:1;min-width:0}
+label{color:#b6c9d8;font-size:13px}input{flex:1;min-width:0;accent-color:#95f5df}output{width:40px;text-align:right}
+#params{margin:7px 0;font-size:12px;line-height:1.7;white-space:pre-wrap}
+#replay{display:block;margin:10px 0;color:#95f5df;font-size:13px}
+#amp[hidden]{display:none}
+#tune{border-top:1px solid #ffffff25;margin-bottom:8px}
+#tune summary{padding:10px 0}
+#tune label span{min-width:50px}#tune input{margin:0}#tune output{width:63px;color:#c7fff0}
+#tune select{width:100%;margin-bottom:12px}#tune button{padding:7px 3px;font-size:12px}
+#tune small{line-height:1.6;margin-bottom:10px}
+small{display:block;color:#a9bdcb;font-size:11px;overflow-wrap:anywhere}
+#full{position:fixed;top:14px;right:14px;width:44px;height:44px;border-radius:15px;padding:10px;background:#05111fcb;backdrop-filter:blur(12px)}
+#full:hover{background:#224358}#full svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#full .exit,:fullscreen #full .enter{display:none}
+header,#full{transition:opacity .12s}
+.hide header,.hide #full{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+.hide canvas{cursor:none}
+@media(prefers-reduced-motion:reduce){header,#full,.hide header,.hide #full{transition:none}}
+:fullscreen #full .exit{display:inline}
+aside{position:fixed;top:45%;width:100%;text-align:center;pointer-events:none}
+#start{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);padding:16px 24px;border-radius:32px;background:#041422eb;font-weight:600;white-space:nowrap;box-shadow:0 4px 40px #06122566}
+#start:hover{background:#bdfce9;color:#061425}
+</style>
+<canvas></canvas>
+<header>
+<select id="size" aria-label="解像度" title="描画解像度"><option value="360">360p</option><option value="540">540p</option><option value="720">720p</option><option value="1080">1080p</option><option selected value="1440">1440p</option></select>
+<select id="aa" aria-label="アンチエイリアス" title="1画素あたりの光線数"><option value="1">AA OFF</option><option value="2" selected>AA 2×</option><option value="4">AA 4×</option></select>
+<details id="controls">
+<summary title="詳細設定" aria-label="詳細設定"><span aria-hidden="true">▼</span></summary>
+<section>
+<div class="row"><button id="sound" aria-pressed="true" title="M">音 ON</button><button id="pause" title="Space">停止</button></div>
+<label>速度 <input type="range" min=".1" max="3" step=".1" value="0.3" id="speed"> <output for="speed">0.3×</output></label>
+<div class="row">
+<select id="fpsLimit" aria-label="FPS上限" title="FPS上限（自動は画面の更新に同期）">
+<option value="0" selected>FPS 自動</option>
+<option value="15">15 FPS</option><option value="24">24 FPS</option><option value="30">30 FPS</option>
+<option value="48">48 FPS</option><option value="60">60 FPS</option><option value="90">90 FPS</option><option value="120">120 FPS</option>
+</select>
+<select id="clearance" aria-label="壁との距離"><option value="1">壁ぎわ</option><option value="0.46">すれすれ</option><option value="3.2">広め</option></select>
+</div>
+<div class="row">
+<select id="palette" aria-label="配色"><option value="7">色の旅</option><option value="1">01 群青と朱</option><option value="2">02 孔雀</option><option value="3">03 ネオン</option><option value="4">04 極光</option><option value="5">05 真珠</option><option value="6">06 溶岩</option><option value="0">従来色</option></select>
+</div>
+<details id="tune">
+<summary>形と音の調整</summary>
+<label>変化幅 <input type="range" min="0" max="160" step="1" value="100" id="motion"><output id="amount" for="motion">100%</output></label>
+<select id="layer" aria-label="調整する対象"><option value="detail">細部　6–16 回目</option><option value="middle">中間　4–5 回目</option><option value="coeff">全体　1–3 回目</option><option value="mix">音楽</option></select>
+<label><span id="label0">XY 回転</span><input id="edit0" type="range"><output for="edit0" id="value0"></output></label>
+<label><span id="label1">YZ 回転</span><input id="edit1" type="range"><output for="edit1" id="value1"></output></label>
+<label><span id="label2">拡大率</span><input id="edit2" type="range"><output for="edit2" id="value2"></output></label>
+<label id="amp" hidden><span>歪み</span><input id="drive" type="range" min="0" max="250" value="100"><output id="driveValue" for="drive">100%</output></label>
+<small id="editState" role="status"></small>
+<div class="row"><button id="undo">元に戻す</button><button id="store">記録</button><button id="recall" disabled>呼び出す</button></div>
+</details>
+<label><input id="showFps" type="checkbox" checked>実測FPSを表示</label>
+<div class="row"><button id="hide" title="H">今すぐ隠す　H</button></div>
+<small>操作表示は約3秒で自動的に隠れます。マウス移動・タップで再表示できます。</small>
+<div id="params"></div>
+<a id="replay" title="リンクを保存すると同じ初期値で再生できます"></a>
+<small id="res"></small><small id="device"></small>
+</section></details>
+<span id="fps" aria-label="実測FPS">計測中</span>
+</header>
+<button id="full" aria-label="全画面にする" title="全画面にする (F)">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path class="enter" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>
+<path class="exit" d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/>
+</svg></button>
+<aside>描画準備中…</aside>
+<button id="start" hidden>▶　音と一緒に再生</button>
+<script>
+const fragment="#version 300 es\nprecision highp float;\nuniform vec2 resolution;\nuniform vec3 departure;\nuniform bool regional,journey;\nuniform vec3 ground[3],shadow[3],filament[3];\nuniform int aaCount;\nuniform vec3 eye,look,settings,paint,beacon;\nuniform vec2 motion;\nuniform vec4 coeff,middle,detail,lamp;\nout vec4 frag;\nvec4 trace,baseTurn,midTurn,fineTurn;\n// Pack cos/sin once per pixel, outside the ray and distance loops.\nvec4 angles(vec2 a){return vec4(cos(a),sin(a));}\nvoid prepareTurns(){\n  baseTurn=angles(coeff.xy);\n  midTurn=angles(middle.xy);\n  fineTurn=angles(detail.xy);\n}\nmat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}\nfloat dist(vec3 p){\n  float der=1., nearR=20., iter=0., trap=5.;\n  float density=smoothstep(1.9,2.9,length(p));\n  p=2.*clamp(p,-2.4,2.4)-p;\n  vec3 z=p;\n  vec2 scales=mix(vec2(coeff.w,middle.w),vec2(2.1),density);\n  float scale=coeff.w;\n  for(int j=0;j<16;j++){\n    vec4 turn=j<3 ? baseTurn : j<5 ? midTurn : fineTurn;\n    scale=j<3 ? scales.x : j<5 ? scales.y : detail.w;\n    z.xy=z.xy*turn.x+vec2(-z.y,z.x)*turn.z;\n    z=2.*clamp(z,-1.,1.)-z;\n    float rr=dot(z,z);\n    nearR=min(nearR,rr);\n    trap=min(trap,abs(z.y));\n    float k=scale/clamp(rr,.25,1.);\n    z.yz=z.yz*turn.y+vec2(-z.z,z.y)*turn.w;\n    z=z*k+p;\n    der=der*k+1.;\n    iter++;\n    if(dot(z,z)>256.)break;\n  }\n  float r=length(z);\n  trace=vec4(nearR,trap,iter-log(max(1.,r/16.))/log(scale),der);\n  return r/der;\n}\nvec3 classic(float phase){\n  float k=.5+.5*cos(phase+.23*motion.y);\n  vec3 enamel=mix(vec3(.005,.009,.072),vec3(.004,.72,.62),smoothstep(.06,.71,k))+\n      vec3(1.25,.3,.04)*smoothstep(.77,.99,k);\n  float gold=smoothstep(.74,.99,.5+.5*cos(phase*1.45+.6));\n  float violet=smoothstep(.82,.99,.5+.5*sin(phase*.86-1.));\n  enamel=mix(enamel,vec3(.38,.026,.65),.39*violet);\n  return mix(enamel,vec3(1.5,.28,.024),gold*.87);\n}\n\n// World-space regions, with local veins driven by the fractal orbit.\nvec3 mineral(vec3 p,float phase){\n  vec3 q=p-departure;\n  float r=length(q);\n  float ripple=dot(sin(q.yzx*7.+sin(q.zxy*5.)),vec3(.62,.45,.36));\n  vec3 ink,body,line;\n  if(journey){\n    // Outcrops stay in place as the camera flies through and turns back.\n    const vec3 base[6]=vec3[6](\n      vec3(.004,.58,.62),vec3(1.42,.022,.011),vec3(1.15,.29,.015),\n      vec3(.021,.092,.89),vec3(.98,.009,.40),vec3(.009,.74,.34));\n    const vec3 deep[6]=vec3[6](\n      vec3(.025,.06,.42),vec3(.4,.002,.077),vec3(.7,.032,.035),\n      vec3(.125,.009,.45),vec3(.22,.003,.66),vec3(.002,.19,.36));\n    const vec3 bright[6]=vec3[6](\n      vec3(.49,1.28,.9),vec3(1.8,.39,.015),vec3(1.6,1.02,.29),\n      vec3(.012,.98,1.46),vec3(.036,1.14,1.32),vec3(.68,1.15,.09));\n    float radius=3.65*min(r,.70)+2.4*log(1.+1.52*max(0.,r-.70));\n    float z=mod(radius+.23*ripple-.36+.065*sin(phase*.78),6.);\n    int a=int(z), b=(a+1)%6;\n    float u=smoothstep(.12,.88,fract(z));\n    ink=mix(deep[a],deep[b],u);\n    body=mix(base[a],base[b],u);\n    line=mix(bright[a],bright[b],u);\n  }else{\n    float zone=2.85*r+2.8*log(1.+6.*r)+.69*ripple+.33*sin(phase*.78);\n    vec3 w=max(vec3(0.),.48+cos(zone+vec3(0.,-2.094,2.094)));\n    w*=w;\n    w/=dot(w,vec3(1.));\n    ink=mat3(shadow[0],shadow[1],shadow[2])*w;\n    body=mat3(ground[0],ground[1],ground[2])*w;\n    line=mat3(filament[0],filament[1],filament[2])*w;\n  }\n  float k=.5+.5*cos(phase);\n  vec3 enamel=mix(.31*ink,body,smoothstep(.16,.82,k))*(.13+1.04*smoothstep(.01,.54,k));\n  float edge=smoothstep(.73,.99,.5+.5*cos(phase*1.45+.6));\n  return mix(enamel,line,.76*edge);\n}\nvec3 sampleScene(vec2 uv,float footprint){\n  vec3 f=normalize(look),right=normalize(cross(f,vec3(0,0,1))),up=cross(right,f);\n  uv=rot(motion.x)*uv;\n  vec3 ray=normalize(f*settings.z+uv.x*right+uv.y*up);\n  \n  float l=.0000005;\n  vec3 rgb=mix(vec3(.003,.009,.032),vec3(.038,.015,.081),smoothstep(-1.,1.,ray.z));\n  for(int i=0;i<176;i++){\n    vec3 p=eye+l*ray;\n    float d=dist(p), eps=max(.0000008,l*1.95*footprint*(1.+1.35*smoothstep(104.,175.,float(i)))/resolution.y);\n    if(d<eps){\n      dist(p-ray*max(eps,l*.003));\n\n      float phase=paint.x+paint.y*log2(.09+trace.x)+paint.z*trace.z+1.9*log(1.+trace.y*9.);\n      vec3 enamel=regional ? mineral(p,phase) : classic(phase);\n      vec2 e=vec2(1.4*eps,0.);\n      vec3 n=normalize(vec3(dist(p+e.xyy),dist(p+e.yxy),dist(p+e.yyx))-d+1e-10);\n      vec3 key=normalize(-f+.71*right+.81*up);\n      float face=clamp(-dot(n,ray),0.,1.);\n      float ao=0.;\n      for(int j=1;j<=4;j++){\n        float s=eps*exp2(float(j)*2.);\n        ao+=clamp(dist(p+s*n)/s,0.,1.);\n      }\n      float att=exp(-.014*float(i))*(.065+.27*ao);\n      float dif=.058+.21*face+1.2*max(0.,dot(n,key));\n      vec3 ref=reflect(ray,n);\n      float spec=pow(max(0.,dot(ref,key)),34.);\n      float edge=pow(max(0.,dot(ref,normalize(-f-.91*right-.45*up))),26.);\n      float grazing=pow(1.-face,2.);\n      vec3 glint=regional ? vec3(2.4,2.4,2.3) : vec3(2.7,2.6,2.35);\n      vec3 base=regional ? .002+1.25*enamel : .009+1.24*enamel;\n      rgb=att*(base*dif+spec*glint+edge*vec3(.61,1.65,2.2)+vec3(.06,.1,.21)*grazing);\n      if(regional)rgb+=.075*enamel*(.55+.45*face);\n      if(lamp.w>0.){\n        vec3 toLight=beacon-p;\n        float k=length(toLight)/lamp.w;\n        vec3 L=normalize(toLight);\n        vec3 warm=vec3(1.,.24,.048);\n        rgb+=warm*(.07+.45*ao)*(max(0.,dot(n,L))+.46*grazing+2.5*pow(max(0.,dot(ref,L)),22.))/(.45+1.45*k*k);\n        rgb+=(regional ? vec3(.004,.010,.035) : vec3(.006,.018,.063))*(1.-exp(-l*.62));\n      }\n      break;\n    }\n    l+=d*(.71);\n    if(l>8.)break;\n  }\n  if(lamp.w>0.){\n    // Integrated scattering along the visible part of the ray.\n    vec3 delta=beacon-eye;\n    float along=dot(delta,ray);\n    float r=length(delta-along*ray)/lamp.w;\n    float haze=.31*smoothstep(-.85,.8,(l-along)/lamp.w);\n    rgb+=vec3(1.,.299,.062)*haze*(.45*exp(-r*r*3.9)+.19*exp(-2.5*r));\n    rgb+=vec3(.002,.006,.013)*(1.-exp(-.6*l));\n  }\n  rgb*=1.-.23*smoothstep(.55,2.,length(uv));\n  return rgb/(.36+rgb);\n}\nvoid main(){\n  prepareTurns();\n  // Fixed subpixel locations avoid temporal jitter. Resolve before display gamma.\n  const vec2 grid[4]=vec2[4](vec2(-1,-3),vec2(3,-1),vec2(-3,1),vec2(1,3));\n  int count=max(1,aaCount);\n  float footprint=inversesqrt(float(count));\n  vec3 sum=vec3(0.);\n  for(int i=0;i<count;i++){\n    vec2 offset=vec2(0.);\n    if(count==2)offset=vec2(i==0?-.25:.25);\n    if(count==4)offset=grid[i]*.125;\n    vec2 uv=((gl_FragCoord.xy+offset)*2.-resolution)/resolution.y;\n    sum+=sampleScene(uv,footprint);\n  }\n  frag=vec4(pow(sum/float(count),vec3(.59)),1.);\n}\n"
+// SEVEN — 120 BPM. All voices, the conductor and the effects run on the audio thread.
+// The flight supplies distance, yaw, openness, region and two independent wall cues.
+function synthesizer(rate,seed=0){
+  const {sin,tanh,exp,PI,max,min,floor,sqrt}=Math
+  const dt=1/rate,tau=PI*2
+  const sat=x=>min(1,max(0,x))
+  const s=x=>sin(tau*x)
+  function random(){
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0
+    return seed/2147483648-1
+  }
+  // Three short pink bursts against the end of a phrase. One independent
+  // generator so changing the fill never changes the rest of the performance.
+  const pink=new Float32Array(Math.ceil(rate*.064))
+  let state=(seed^0x6d0af41b)>>>0,slow=0,mid=0,fast=0,hpMem=0,lpMem=0
+  const top=1-exp(-tau*6200/rate),bottom=1-exp(-tau*195/rate)
+  const sPole=.99765**(44100/rate),mPole=.963**(44100/rate),fPole=.57**(44100/rate)
+  let sum2=0
+  for(let i=0;i<pink.length;i++){
+    state=(Math.imul(1664525,state)+1013904223)>>>0
+    const white=state/2147483648-1
+    slow=sPole*slow+.099046*white
+    mid=mPole*mid+.2965164*white
+    fast=fPole*fast+1.0526913*white
+    const sample=slow+mid+fast+.1848*white
+    hpMem+=bottom*(sample-hpMem)
+    lpMem+=top*(sample-hpMem-lpMem)
+    pink[i]=lpMem
+    sum2+=lpMem*lpMem
+  }
+  const rms=sqrt(sum2/pink.length)
+  for(let i=0;i<pink.length;i++)pink[i]/=rms
+  const lengths=[.042,.031,.025],vel=[1,.83,.62]
+  function pinkFill(t){
+    const a=t-pinkAt
+    if(a<0||a>=.25)return 0
+    const n=floor(a*12),age=a-n/12
+    const len=lengths[n]
+    if(age>=len)return 0
+    const gate=glide(age,0,.0013)*glide(age,len,len-.006)
+    return pink[floor(age*rate)]*vel[n]*gate*(.68+.32*exp(-age*95))
+  }
+  const hash=Math.imul(seed^(seed>>>16),0x9e3779b1)>>>0
+  const key=[0,-2,2,3,5][hash%5],variant=hash>>>30
+  const hz=Array.from({length:110},(_,i)=>440*2**((i-69+key)/12))
+  function blep(p,d){
+    if(p<d){p/=d;return 2*p-p*p-1}
+    if(p>1-d){p=(p-1)/d;return p*p+2*p+1}
+    return 0
+  }
+  const saw=(p,d)=>2*p-1-blep(p,d)
+  function pulse(p,d,w){
+    let q=p-w
+    if(q<0)q++
+    return (p<w?1:-1)+blep(p,d)-blep(q,d)+1-2*w
+  }
+  // Four trapezoidal integrators with feedback solved inside each sample.
+  class Ladder{
+    constructor(){this.a=this.b=this.c=this.d=0;this.tune(1000,0)}
+    tune(f,res){
+      const g=Math.tan(PI*min(rate*.39,max(18,f))*dt)
+      this.u=g/(1+g)
+      this.k=3.82*sat(res)
+      this.norm=1/(1+this.k*this.u**4)
+    }
+    run(input){
+      const {a,b,c,d,u,k}=this
+      const feedback=(((a*u+b)*u+c)*u+d)*(1-u)
+      const x=(input-k*feedback)*this.norm
+      const y=a+u*(x-a)
+      const z=b+u*(y-b)
+      const q=c+u*(z-c)
+      const w=d+u*(q-d)
+      this.a=2*y-a;this.b=2*z-b;this.c=2*q-c;this.d=2*w-d
+      return w*(1+.48*k)
+    }
+  }
+  class HighPass{
+    constructor(){this.a=this.b=0;this.tune(40)}
+    tune(f){
+      const g=Math.tan(PI*min(rate*.35,f)/rate)
+      this.g=g;this.inv=1/(1+g*(1.4142+g))
+    }
+    run(x){
+      const h=(x-(1.4142+this.g)*this.a-this.b)*this.inv
+      const m=this.a+this.g*h
+      this.a=m+this.g*h;this.b+=2*this.g*m
+      return h
+    }
+  }
+  const low=[new Ladder(),new Ladder()],high=[new HighPass(),new HighPass()]
+  const chordHP=[new HighPass(),new HighPass()]
+  for(const f of chordHP)f.tune(190)
+  const voices=n=>Array.from({length:n},(_,i)=>({
+    age:100,a:.5+.48*random(),b:.5+.47*random(),c:.5+.465*random(),
+    id:i,flt:new Ladder(),pitch:0,hold:0,decay:1,vol:0
+  }))
+  // These picked-string tables keep the upper partials below Nyquist.
+  const strings=Array.from({length:2},(_,pick)=>{
+    const table=new Float32Array(4096)
+    for(let i=0;i<table.length;i++)for(let h=1;h<=12;h++)
+      table[i]+=s(i*h/4096)*sin(PI*(pick?.32:.21)*h)/h
+    return table
+  })
+  function string(phase,table){
+    const x=4096*phase,i=floor(x)
+    return table[i&4095]+(x-i)*(table[(i+1)&4095]-table[i&4095])
+  }
+  // Alternate two pairs of low strings. The fourth attack rings into the next phrase.
+  const lowStrings=Array.from({length:4},()=>({
+    age:0,life:0,line:new Float32Array(Math.ceil(rate/32)+4)
+  }))
+  // Fractional delay with damping on each round trip of the picked string.
+  function plucked(v,phase){
+    const line=v.line
+    let p=v.head-v.delay
+    if(p<0)p+=line.length
+    const j=floor(p)
+    const wave=line[j]+(p-j)*(line[(j+1)%line.length]-line[j])
+    const excitation=phase<1 ? string(phase,strings[v.pick]) : 0
+    const out=excitation+.498*(wave+v.last)
+    v.last=wave
+    line[v.head]=out
+    v.head=(v.head+1)%line.length
+    return out
+  }
+  let ampL=0,ampR=0,cabL=0,cabR=0
+  function accent(root,beat){
+    for(let j=0;j<2;j++){
+      const v=lowStrings[j+2*(beat%2)]
+      v.line.fill(0)
+      v.head=v.last=0
+      v.f=hz[root+12+7*j]
+      v.delay=rate/v.f-.5
+      v.pick=j
+      v.age=-.0018*j
+      v.pan=j?-.62:.62
+      v.life=beat===3?1.23:.985
+      v.amp=[.207,.198,.204,.19][beat]
+      v.decay=beat===3?1.98:2.05
+    }
+  }
+  const cloud=voices(11),arps=voices(6),reflections=voices(8)
+  const bass=voices(1)[0]
+  let poly=0,finger=0,bounce=0,last=-1,frame=0
+  let room=.7,near=.2,lw=0,rw=0,lu=0,ru=0,pan=0,color=.4,tone=0,drive=1,wet=1
+  let kick=3,snare=3,hat=3,tom=3,kv=0,sv=0,hv=0,hd=30,hp=0,tf=0,tp=0
+  let snapLP=0,snapHP=0,hLP=0,hHP=0
+  let bar=0,part=0,tail=false
+  // D minor with suspended ninths, a pivot through C, then a Dorian lift.
+  const changes=[
+    [26,53,57,60,64],[22,53,57,62,65],[33,53,60,64,67],[24,55,58,62,65],
+    [26,53,57,60,64],[31,55,58,62,69],[22,53,57,62,65],[24,52,55,62,67],
+    [29,53,60,64,69],[28,55,59,62,66],[31,55,59,62,69],[33,52,57,62,67],
+    [26,53,57,62,64],[31,53,59,62,69],[22,53,57,60,65],[26,54,57,62,64]
+  ]
+  let chord=changes[0],bassAim=0,port=0
+  function strike(v,n,gain,position,attack,hold,release){
+    v.voice=voice;v.bed=bed
+    v.pitch=hz[n];v.age=0;v.vol=gain;v.pan=position
+    v.attack=attack;v.hold=hold;v.decay=release
+    v.bend=.009*random();v.drift=.0012*random()
+    return v
+  }
+  // Decisions are made every two measures. A separate random stream keeps
+  // the arrangement independent of the audio rate and individual drum samples.
+  let plan=hash^0x632be59b
+  const chance=()=>((plan=(Math.imul(1664525,plan)+1013904223)>>>0)/4294967296)
+  const pick=list=>list[floor(chance()*list.length)]
+  // Section numbers are local, not absolute bars in a looping score.
+  // 0 intro, 2 keys, 3 band, 4 no drums, 5 no bass, 6 bright lead,
+  // 7 half-time, 8 two measures for the final chord and its reflections.
+  const routes=[
+    [],[],[3,3,6,4],[4,4,5,7,6],[5,5,2,3,6],[6,3,6,7],
+    [7,7,3,4],[8,4,3,5],[2,4,5]
+  ]
+  const harmonies=[
+    [0,1,2,3,4,5,6,7],[8,9,10,11,12,13,14,15],
+    [4,2,8,6,10,7,1,3],[12,11,14,7,0,13,8,9]
+  ]
+  let section=2,next=3,inSection=-1,count=2,phrase=-1
+  let motif=0,offset=0,bank=0,walk=0,rotate=0,noteShift=0
+  let available=0,lastColor='',special='',sinceBreak=0,breakTime=-10
+  let pinkAt=-10,spliceAt=-10,shadeAt=-10,voiceMix=0,dropKey=false
+  let startTick=0,ticks=0,nextMeter=7+(hash%4),meter=8
+  function arrange(index){
+    phrase=index
+    evolve(index)
+    sinceBreak++
+    const open=sat(room*.92+.08*(1-near))
+    if(index<4){
+      section=0
+      inSection=index
+      count=4
+      next=2
+    }else if(++inSection>=count){
+      section=next
+      inSection=0
+      if(section===8){
+        sinceBreak=0
+        breakTime=startTick/8
+      }
+      if(index<14){
+        // Introduce each instrument once, then let the space direct the band.
+        next=section===2?3:section===3?4:section===4?5:section===5?6:7
+        count=2
+      }else{
+        if(index===14||sinceBreak>=21&&section!==8)next=8
+        else if(section===7&&sinceBreak<10)next=pick([3,4,5])
+        else if(near>.56&&section!==3&&chance()<.4)next=3
+        else if(open>.5&&section!==2&&chance()<.44)next=2
+        else next=pick(routes[section])
+        count=section===8||section===7&&index===14?1:
+          section===5||section===2?pick([1,2,2]):pick([1,2,2,2,3])
+      }
+      if(index>=16){
+        rotate=(rotate+pick([1,2,4,6]))%7
+        voiceMix=.2+.5*chance()+.25*open
+      }
+    }
+    // Turn an expected rest into a delayed return of the opening motif.
+    if(section===8&&inSection===0&&call.length===3&&index>=ready){
+      oddStart=startTick
+      ready=index+pick([36,44,48,56])
+      count=5
+    }
+    if(index<16){bank=floor(index/8);walk=index%8}
+    else{
+      if(index%8===0||section===8){
+        bank=(bank+1+floor(chance()*3))%4
+        walk=pick([0,2,4,6])
+      }else walk=(walk+pick([1,1,1,1,2,3]))%8
+      motif=pick([0,1,2,3])
+      offset=pick([0,0,0,1,2])
+      noteShift=chance()<.42?1:0
+    }
+    dropKey=index>=16&&count>1&&inSection>0&&
+      (section===4||section===3||section===5)&&chance()<.42
+    special=''
+    // Reserve the last phrase for at most one gesture. All three share a
+    // cooldown measured in phrases. Each one must give way to a different one.
+    const end=inSection===count-1
+    if(end&&index>=available&&index>=7){
+      if(section===5&&next!==8&&lastColor!=='strings'&&chance()<.91)special='strings'
+      else if((section===6||section===3)&&lastColor!=='splice'&&index>=16&&chance()<.58)special='splice'
+      else if(section===3&&lastColor!=='pink'&&chance()<.24)special='pink'
+      if(special){
+        available=index+pick([12,14,15,17])
+        lastColor=special
+        if(special==='pink')pinkAt=startTick/8+4-1/3
+        if(special==='splice')spliceAt=startTick/8+3.5
+      }
+    }
+    // One asymmetrical bar. All instruments share the new downbeat.
+    meter=8
+    if(index>=nextMeter&&(index>=22||variant!==0)&&end&&!special&&(section===3||section===6||section===5)){
+      meter=(index+variant)%3===0?9:7
+      nextMeter=index+9+(hash+index)%8
+    }
+    ticks=16+meter*2
+    if(section===3&&end)shadeAt=startTick/8+2.4
+    return harmonies[bank][walk]
+  }
+  // Integer sixteenth notes anchor every instrument to the same clock.
+  // Only the second measure can change length (14, 16 or 18 ticks).
+  // The bass borrows the first three lead notes. Eight turns of 7/8
+  // cross seven bars of 4/4. Let the return hang for one more bar.
+  // Keep the release of every note in its own original sound. Independent
+  // color decisions never consume the timing, drum or melody random streams.
+  let voice=0,bed=0,voiceUntil=0,bedUntil=0,shadeSeed=hash^0x907b40c9
+  const shadePick=()=>((shadeSeed=(Math.imul(1664525,shadeSeed)+1013904223)>>>0)/4294967296)
+  function evolve(index){
+    if(index<16){
+      voice=[0,0,0,0,0,0,2,2,1,1,3,3,0,0,1,1][index]
+      bed=[0,0,0,0,0,1,1,1,2,2,2,3,3,3,1,1][index]
+      return
+    }
+    if(index>=voiceUntil){
+      voice=(voice+1+floor(3*shadePick()))%4
+      voiceUntil=index+2+floor(2*shadePick())
+    }
+    if(index>=bedUntil){
+      bed=(bed+1+floor(3*shadePick()))%4
+      bedUntil=index+2+floor(3*shadePick())
+    }
+  }
+  const call=[]
+  let oddStart=-1e6,ready=0
+  function crossing(step) {
+    const pos=step-oddStart, riff=pos%14, beat=pos%16, turn=floor(pos/14)
+    part=turn>=8?2:6
+    tail=false
+    function keyHit(note,level,pan,soft=false) {
+      const v=strike(arps[finger++%arps.length],note,level,pan,
+          soft?.016:.004,soft?.16:.04,soft?.48:.17)
+      v.voice=soft?0:turn<4?2:0
+      v.reply=turn>3; v.lift=!soft; v.flick=riff===0
+      v.shade=soft?.65:1; v.bloom=soft
+      v.edge=soft?.2:.56; v.fall=soft?4:10
+    }
+    function wash(note,pan) {
+      const v=strike(cloud[poly++%cloud.length],note,.027,pan,.21,1.44,.71)
+      v.bed=turn>=8?0:1
+      v.send=.44
+    }
+    if(turn>=8){
+      const last=pos-112
+      if(last===4){wash(call[0]-5,-.56);wash(call[1],.44)}
+      if(last===20){wash(call[0],.4);wash(call[2]+2,-.25)}
+      if(last===23||last===28)keyHit(call[last===23?1:0]+12,.052,last===23?.39:-.33,true)
+      if([0,7,14].includes(last))keyHit(call[last/7],.097,(last-7)*.045,true)
+      return
+    }
+    const i=[0,4,8].indexOf(riff)
+    if(i>=0||turn%2===1&&riff===12&&turn<7){
+      const midi=i<0?call[0]-12:call[i]-24
+      strike(bass,midi,i===0?1.05:.86,0,.005,i===0?.28:i===2?.31:.13,.07)
+      bassAim=bass.pitch
+      if(i!==1)port=bassAim
+    }
+    if(turn<2 && riff===0) keyHit(call[0]-12,.064,-.14)
+    if(turn>=2 && turn<7 && (riff===0||riff===8&&turn>=4)){
+      keyHit(call[riff===0?0:2]+(turn>=5?12:0),.083,turn%2?.31:-.31)
+    }
+    if(turn>=3&&turn<7&&riff===6) keyHit(call[1],.062,-.28)
+    if(pos===56){wash(call[2],.43);wash(call[1],-.43)}
+    if(pos>=104)return
+    if(beat===0||beat===10||pos>=56&&beat===6){kick=0;kv=beat===0?.96:.73}
+    if(beat===4||beat===12){snare=0;sv=pos<32?.42:.57}
+    if(beat%4===2||pos>=64&&beat%4===0){
+      hat=0;hv=beat%4===2?.073:.037;hd=beat===14?19:47;hp=-.15
+    }
+    if(turn===7&&riff===8){tom=0;tf=hz[38];tp=.13}
+  }
+  let slot=0
+  function playStep(step){
+    while(step>=startTick+ticks){
+      startTick+=ticks
+      slot=arrange(phrase+1)
+    }
+    const index=phrase,pair=step-startTick,n=pair<16?pair:pair-16,cycle=floor(index/16)
+    const uneven=meter!==8&&pair>=16
+    if(step-oddStart<160)return crossing(step)
+    // Local indices retain the accents of a phrase even when sections change length.
+    part=section
+    const b=section===8?30+floor(pair/16):index<4?floor(step/16):
+      min(28,part*4+(inSection%2)*2)+(pair<16?0:1)
+    bar=b
+    tail=b===31
+    if(tail)return
+    chord=changes[slot]
+    const [root,v1,v2,v3,v4]=chord
+    // Four half notes over the usual band. Section 5 brings the bass back here.
+    const stringPhrase=special==='strings'
+    if(stringPhrase&&pair%8===0)accent(root>29?root-12:root,pair/8)
+    const split=special==='splice'
+    const slow=section===7
+    if(split&&pair>28)return
+    const big=part===6||part===7
+    const odd=part===3||part===5
+    const drums=part>=3&&part!==4&&part!==8
+    const sub=stringPhrase||(part>=3&&part!==5&&part!==8)
+    if(pair===0 && step>=32){
+      // Let the first wash dissolve before the pulse. Leave space after each response.
+      const opening=step<128
+      const notes=opening?[v2,v3,v4]:
+        part===2||b===30?[v1,v2,v4]:b===16?[v3]:b===26?[v1,v2,v4]:
+        [[v1,v4],[v2,v3],[v2,v4],[v1,v3]][(slot+cycle)%4]
+      const level=opening?.017:part===2?.032:part===3?.031:part===4?.024:big?.037:.029
+      const hold=opening?3.15:b===30?1.42:part===4?1.42:part===2?2.84:big?2.44:2.14
+      for(let j=0;j<notes.length;j++){
+        const pos=(slot%2?-1:1)*[-.47,.50,.18][j]
+        const v=strike(cloud[poly++%cloud.length],notes[j],level*(1-.085*j),
+          pos,opening?.96:big?.39:.58,hold,opening?.86:b===30?.56:part===2?.82:.65)
+        v.send=opening||part===2||b===30?.60:.18
+        if(bed===1){
+          v.attack=.39
+          v.hold*=.96
+          v.vol*=.94
+        }else if(bed===2){
+          v.attack=.054+.042*j
+          v.hold=.18
+          v.decay=1.03
+          v.vol*=.95
+        }else if(bed===3){
+          v.attack=.63
+          v.hold*=.89
+          v.vol*=.8
+        }
+        v.age=opening?-.04*j:-(b===30?0:part===4?.55:.12)-.16*j
+      }
+    }
+    // A rising fifth and a pair of seconds in the upper voice, later in the bass.
+    const answer=uneven?[0,4,8].includes(n):(pair===0||pair===6||pair===10||pair===14||pair===20||pair===26)
+    if(step>=126&&b!==30&&!dropKey){
+      let sync
+      if(index>=16&&motif&&!slow){
+        sync=[null,[0,5,9,12,18,23,26],[0,3,9,14,17,20,26],[0,6,9,15,19,24,28]][motif]
+      }else if(slow)sync=[3,6,9,14,16,19,24]
+      else if(part===6)sync=b===24?[2,5,9,14,18,21,26]:[0,6,9,13,16,19,26]
+      else if(part===4&&b===16)sync=[0,6,12,18,20,25,29]
+      else sync=odd?[0,6,10,14,20,26,29]:[0,6,9,14,19,22,26]
+      const i=uneven?(n===4?2:n===8?5:-1):sync.indexOf(pair-(slow?0:offset))
+      let rhythm=false
+      if(i>=0)switch(part){
+        case 2: rhythm=i%2===0;break
+        case 3: rhythm=i===2||i===5||i===6&&b===12;break
+        case 4: rhythm=i!==4;break
+        case 5: rhythm=i!==4&&i!==6;break
+        case 6: rhythm=b===24?i!==4&&i!==5:i!==1&&i!==6;break
+        case 7: rhythm=i!==2&&i!==4;break
+      }
+      if(rhythm){
+        const figure=slow?[v3,v2,v1,v1,v2,v3,v2]:part===6?(b===24?[v3,v2,v4,v1+12,v2,v3,v4]:[v2,v3,v1+12,v4,v3,v2,v1]):
+          part===4&&b===16?[v4,v2,v1,v3,v3,v4,v2]:[v2,v3,v4,v1+12,v3,v4,v2]
+        const j=(i+variant%3+rotate)%7
+        const midi=figure[j]+(figure[j]<=58&&(noteShift===1&&i===1||part===4&&b===16&&i===2)||index<16&&part===5&&i===1?12:0)
+        if(call.length<3&&part===2)call.push(midi)
+        const accent=i===0||i===3||i===5&&big
+        const short=i===1||i===4||i===6
+        const open=part===4||part===2
+        const v=strike(arps[finger++%arps.length],midi,(part===4&&b===16&&i<3?[1,1.09,.84][i]:1)*(accent?.103:short?.076:.093)*(big||part===3?1.17:1)*(1+.06*random()),
+          (i%2?.30:-.27)+pan*.12,open?.008:.004,short?.03:accent?.078:.044,short?.141:open?.331:.264)
+        v.shade=(accent?1:short?.68:.87)+.09*random()
+        v.bloom=open&&accent
+        v.reply=i===2||i===5
+        v.lift=big||index>=16&&part===3&&voiceMix>.6
+        if(v.lift){
+          v.pan*=1.44
+          v.attack=i===0?.006:.005
+          v.hold=i===0?.074:.04
+          v.decay=slow?(short?.15:.38):short?.122:accent?.23:.175
+          v.vol*=i===0?.98:.87
+          v.flick=i===0||i===3||i===5
+          if(slow&&i===6){
+            v.vol*=1.09
+            v.attack=.018
+            v.hold=.16
+            v.decay=.412
+          }
+        }
+
+        v.edge=slow?.34:big?.79:part===3?.64:part===4?.17:part===5?.42:.28
+        if(voice===1){
+          v.attack=.004;v.hold=.035
+          v.decay=short?.203:.405
+          v.vol*=.944
+        }else if(voice===2){
+          v.attack=.003;v.hold=.046
+          v.decay=short?.145:.248
+          v.vol*=1.075
+        }else if(voice===3){
+          v.attack=.006
+          v.hold=.034
+          v.decay=short?.136:.194
+          v.vol*=1.06
+        }
+        v.fall=short?13:accent?5.5:8
+        if(index>=16){
+          v.edge=sat(.52*v.edge+.48*voiceMix)
+          v.fall*=.85+voiceMix*.6
+          v.decay*=.81+voiceMix*.38
+          v.shade*=.72+voiceMix*.53
+          if(motif===2)v.pan*=-1
+        }
+      }
+    }
+    const pattern=index>=16&&motif===1&&!slow&&part!==4?[0,4,6,11,14,17,22,26,29]:slow?[0,6,12,14,19,22,24]:part===4?[0,6,10,16,22,26]:odd?[0,6,9,14,20,26,29]:[0,3,6,10,14,16,22,25,28]
+    const bi=uneven?(meter===7?[0,4,8,12]:[0,4,8,12,16]).indexOf(n):pattern.indexOf(pair)
+    if(sub&&bi>=0){
+      const pitches=slow?[root,root+12,root,root+7,root,root+12,root]:part===4?[root,root+7,root+12,root,root+7,root+5]:[root,root+12,root+7,root,root+7,root,root+12,root+7,root+12]
+      if(bi===2&&(variant===2||motif===3))pitches[bi]=root+5
+      const hold=slow?(bi===0||bi===6?.47:.19):part===4?.40:odd&&bi===3?.53:bi===0?.31:.166
+      const level=bi===0||bi===3?1:.79
+      const v=strike(bass,pitches[bi],level*(1+.07*random()),0,.007,hold,.079)
+      bassAim=v.pitch
+      if(!port||bi!==2&&bi!==6)port=bassAim
+    }
+    if(drums){
+      const kicks=index>=16&&motif===2&&!slow?[0,3,9,14,17,22,25]:slow?[0,6,13,19,22]:odd?[0,5,10,14,18,23,26]:[0,6,10,16,19,22,26]
+      if(uneven?(meter===7?[0,8,12]:[0,8,14]).includes(n):kicks.includes(pair)){kick=0;kv=pair%8===0?1:.8+.08*random()}
+      const sn=split?[4,12,20,28]:slow?[8,24]:odd?[6,12,20,28]:[4,12,20,28]
+      if(uneven?(n===4||meter===9&&n===12):sn.includes(pair)||!slow&&n===9&&bar%2){snare=0;sv=n===9?.14:(slow&&pair===24?.29:.565)+.075*random()}
+      if(uneven?n%2===0:slow?[2,6,10,16,18,22].includes(pair):n%4===2 || big&&n%4===0 || n===15&&bar%2){
+        hat=0;hv=(n%4===2?(big?.081:.066):.026)*(1+.14*random())
+        if(special==="pink"&&pair>=30)hv=0
+        hd=big&&(n===0||n===14)?13:n===14?25:52;hp=.28*random()-.19
+      }
+      if(uneven?n===2*meter-2:(bar%4===3&&n>10&&n!==13&&!(special==="pink"&&pair>=30)&&!split) || part===5&&answer){
+        tom=0;tf=hz[[48,45,43,38][n%4]];tp=.31*(n%4-1.5)
+      }
+    }
+    if(step>=128&&b!==30&&(answer||n===3||n===13)){
+      for(const dir of [-1,1]){
+        const u=dir===1?ru:lu,amp=sat(((dir===1?rw:lw)-.25)*1.49)
+        if(amp<.015)continue
+        const v=strike(reflections[bounce++%reflections.length],chord[n%2?2:1]+(u>.25?12:u<-.25?-12:0),
+          .084*amp,dir,.004,.01,.067)
+        v.shade=sat(.5+u)
+      }
+    }
+  }
+  // Local rhythmic cutup of this performance. Do not cut the reverb or bass.
+  const splice=new Float32Array(Math.ceil(rate*.107)+2)
+  function chopped(phase,source){
+    const a=phase-spliceAt
+    if(a<0||a>=.5)return 0
+    if(a<.107)splice[floor(a*rate+.5)]=source
+    if(a<.125)return 0
+    const n=a<.25?0:a<.3125?1:a<.375?2:3
+    const age=a-[.125,.25,.3125,.375][n]
+    const len=[.091,.051,.045,.083][n]
+    if(age>=len)return 0
+    const pos=age*[.85,1,1.34,.685][n]
+    const x=(n===3?.057-pos:pos)*rate
+    const j=floor(x)
+    const sample=splice[j]+(x-j)*(splice[j+1]-splice[j])
+    return [.82,.72,.60,.59][n]*glide(age,0,.0016)*glide(age,len,len-.004)*.167*tanh(8*sample)
+  }
+  // Stereo cross-delay and a diffuse room. Keep wall cues out of both.
+  const delay=new Float32Array(2*Math.round(rate*.375))
+  const lines=[.0337,.0449,.0513,.0581,.0641,.0737,.0797,.0899].map(t=>new Float32Array(Math.round(t*rate)))
+  const damp=new Float64Array(lines.length)
+  let cursor=0,echoL=0,echoR=0,energy=.014,gain=1.42,cut=13000,hicut=30,res=.1
+  function glide(t,a,b){
+    const u=sat((t-a)/(b-a))
+    return u*u*(3-2*u)
+  }
+  // Shade the short answering voice only. No automation on the mix bus.
+  function automation(t,lo,hi,q,depth){
+    const x=t-shadeAt
+    const shade=glide(x,-3.4,0)*(1-glide(x,0,3.9))
+    const k=1-exp(-16*dt/.075)
+    const target=min(lo,7600)*exp(-2.35*shade*depth)
+    cut+=k*(target-cut)
+    hicut+=k*(hi-hicut)
+    res+=k*(q-res)
+    for(let i=0;i<2;i++){
+      low[i].tune(cut,res)
+      high[i].tune(hicut)
+    }
+  }
+  function env(v){
+    return (1-exp(-v.age/v.attack))*exp(-max(0,v.age-v.hold)/v.decay)
+  }
+  return function fill(out,start,features){
+    for(let i=0;i<out.length;i+=2){
+      const t=start+i*.5*dt
+      const [d,p,op,region,l=0,r=0,yL=0,yR=0,sense=1,rev=1,bias=0,dist=1,lp=16000,hpf=29,q=.07,depth=1]=features(t)
+      lw+=dt*11*(l*sense-lw);rw+=dt*11*(r*sense-rw)
+      lu+=dt*8*(yL-lu);ru+=dt*8*(yR-ru)
+      pan+=dt*3*(p-pan);near+=dt*6*(sat(d*sense)-near)
+      room+=dt*6*(sat(1.46*(op-.28)+.68*(.38-near))-room)
+      color+=dt*2*(.5+.5*s(region/6)-color)
+      tone+=dt*8*(bias-tone);drive+=dt*7*(dist-drive);wet+=dt*7*(rev-wet)
+      const step=floor(t*8+1e-7)
+      if(last!==step){playStep(step);last=step}
+      if(!(frame%16))automation(t,lp,hpf,q,depth)
+      const brightness=sat(room+tone)
+      let left=0,right=0
+      if(t<18){
+        const fade=glide(t,0,9),level=(.003+.059*fade)*glide(t,18,10)
+        for(let j=0;j<4;j++){
+          const amp=level*sat((t+.6-1.1*j)/3)*(1-.1*j)
+          const morph=glide(t,8+j*.7,14+j*.7)
+          for(let m=0;m<2;m++){
+            if(!morph&&m)continue
+            const phase=hz[changes[m][j+1]]*t+.031*s(t*.31+j)
+            const amount=amp*(m?morph:1-morph)
+            const center=s(phase)+.18*brightness*s(phase*2)+.09*s(phase*3.002)
+            left+=amount*(center+.48*fade*s(phase*.997+.11*j))
+            right+=amount*(center+.48*fade*s(phase*1.004-.13*j))
+          }
+        }
+      }
+      let padL=0,padR=0,cloudL=0,cloudR=0
+      for(const v of cloud){
+        const a=v.age
+        if(a>v.hold+v.decay*6)continue
+        v.age+=dt
+        if(a<0)continue
+        const f=v.pitch*dt
+        const wind=s(.19*t+v.id*.19)
+        if(!(frame%16)){
+          const edge=v.bed===0?0:v.bed===1?760:v.bed===2?1150*exp(-a*4):590
+          v.flt.tune(340+(285+800*brightness+310*color)*env(v)+65*wind+edge,.08)
+        }
+        const da=f*(.996+v.drift+.0014*wind),db=f*(1.0042-v.drift-.001*wind)
+        const dc=f*(1.997+.002*wind)
+        let w
+        if(v.bed===1){
+          // Swell a wide octave above the original two pitches.
+          const arc=.5-.5*s(.32*a+.03*v.id)
+          w=.48*s(v.a)+.31*s(v.b)+.62*s(v.c+.048*arc*s(v.a))+
+            .29*s(2*v.b)+.16*arc*s(3*v.a)
+        }else if(v.bed===2){
+          // A muted attack hangs in the room after the main pitch fades.
+          const flash=exp(-a*3.7)
+          w=.74*s(v.a+.19*flash*s(v.c))+.34*s(v.b)+.24*flash*s(4*v.b)+.18*s(v.c)
+        }else if(v.bed===3){
+          const spread=.31+.15*wind
+          w=.37*pulse(v.a,da,spread)+.36*pulse(v.b,db,.61-spread*.3)-
+            .24*saw(v.c,dc)+.32*s(v.a)+.23*s(v.b)+.20*s(v.c+.076*s(v.a))
+        }else w=.64*saw(v.a,da)-.46*s(v.a)+.64*saw(v.b,db)+.18*pulse(v.c,dc,.43+.11*wind)
+        const val=v.vol*env(v)*v.flt.run(w)*sat((7.95-a)*5)
+        v.a=(v.a+da)%1;v.b=(v.b+db)%1;v.c=(v.c+dc)%1
+        const side=v.pan+.12*wind
+        padL+=val*(1-side);padR+=val*(1+side)
+        cloudL+=v.send*val*(1-side);cloudR+=v.send*val*(1+side)
+      }
+      padL=chordHP[0].run(padL)
+      padR=chordHP[1].run(padR)
+      let keysL=0,keysR=0
+      for(const v of arps){
+        const a=v.age
+        if(a>2.25)continue
+        v.age+=dt
+        // A fast pluck opens into a slower, second envelope on held notes.
+        const bite=exp(-a*v.fall)
+        const bloom=v.bloom?glide(a,.04,.23)*glide(a,.65,.23):0
+        const air=.5+.5*s(.24*t+.091*v.id)
+        const inc=v.pitch*dt*(1+.012*exp(-a*65)+v.drift+.0017*air)
+        const inc2=inc*(v.lift?1.989+.005*air:1.005-.001*air)
+        const width=v.lift?.28+.17*s(.17*t+v.id*.03)+.23*bite:.18+.21*air+.09*bite+.09*bloom
+        const impact=exp(-a*18)
+        if(!(frame%16)||a===0){
+          const lift=(1750+1420*brightness+2100*v.edge)*v.shade
+          if(v.voice===1)v.flt.tune(900+v.pitch+2150*bite,.095)
+          else if(v.voice===2)v.flt.tune(224+.88*v.pitch+(.42+.33*brightness)*lift*exp(-a*14),.40+.12*near)
+          else if(v.voice===3)v.flt.tune(542+v.pitch+lift*1.2*bite,.22)
+          else v.flt.tune(285+.94*v.pitch+lift*(.63*bite+.54*impact+.31*bloom),.14+.15*v.edge+.082*near)
+        }
+        const z=s(v.c)
+        const upper=.43*pulse(v.b,inc2,width)-.42*saw(v.b,inc2)
+        const osc=.18*pulse(v.a,inc,.57-width*.42)-.19*saw(v.a,inc)+.54*s(v.a+.050*impact*z)
+        const sheen=.22*s(v.b)+.14*impact*z+.12*s(v.a*2+.023*impact*z)
+        const splash=impact*(.11+.085*air)
+        let raw
+        if(v.voice===1){
+          // A detuned upper partial excites a soft electric tine.
+          const phase=v.pitch*a
+          const tap=exp(-a*8)
+          raw=.66*s(v.a+(.042+.089*tap)*s(2.001*phase))+.24*osc+
+            .27*s(v.a+.04*s(phase*2.01))+.12*exp(-a*9)*s(phase*5.04)+.089*impact*s(phase*7.026)
+        }else if(v.voice===2){
+          // Short, resonant pulse with an envelope on its width.
+          raw=.56*pulse(v.a,inc,.22+.14*air+.13*bite)-.48*saw(v.a,inc)+
+            .30*s(v.a)+.33*bite*upper
+        }else if(v.voice===3){
+          const phase=a*v.pitch
+          raw=.50*s(v.a+.137*bite*s(3*phase))+.29*osc+.24*bite*pulse(v.a,inc,.45+.14*air)+
+            .28*s(phase*2.006+.044*impact*z)+.26*impact*s(phase*4.994)
+        }else raw=v.lift ? .66*osc+.58*sheen+(.11+.32*bite+splash)*upper+.26*s(v.a+.082*s(v.b)*bite)+
+          (.155*bite+splash)*s(v.a*3.0+.105*z*bite)+.76*splash*s(v.a*7.0) : osc+upper*(.10+.49*v.edge*bite+.51*impact+.52*bloom)+sheen
+        const val=.99*v.flt.run(tanh(raw*(1+.34*drive)))*v.vol*env(v)*sat((2.25-a)*14)
+        v.a=(v.a+inc)%1;v.b=(v.b+inc2)%1;v.c=(v.c+inc*(v.lift?(v.flick?3.989:5.014):v.reply?4.011:3.013))%1
+        keysL+=val*(1-v.pan);keysR+=val*(1+v.pan)
+      }
+      left+=.22*keysL+.78*high[0].run(low[0].run(keysL))
+      right+=.22*keysR+.78*high[1].run(low[1].run(keysR))
+      let bassNote=0
+      if(bass.age<1.8){
+        const a=bass.age
+        port+=dt*72*(bassAim-port)
+        const inc=dt*port
+        if(!(frame%16)||!a)bass.flt.tune(124+(540+240*brightness)*exp(-a*23)+100*color,.135)
+        const osc=.69*pulse(bass.a,inc,.36)+.21*saw(bass.b,inc*2.003)
+        const growl=tanh((.94+.93*drive)*bass.flt.run(osc))
+        bassNote=(part===6?.145:.156)*env(bass)*bass.vol*(.80*s(bass.a)+.46*growl+.23*s(bass.b))
+        bass.a=(bass.a+inc)%1;bass.b=(bass.b+inc*2.003)%1
+        bass.age+=dt
+      }
+      let aL=0,aR=0
+      for(const v of lowStrings){
+        const a=v.age
+        if(a>=v.life)continue
+        v.age+=dt
+        if(a<0)continue
+        const f=a*v.f
+        const wave=1.13*plucked(v,f)+.42*string(f*1.003,strings[1])+
+          .146*string(f*2.009,strings[v.pick])*exp(-a*3.5)
+        const val=v.amp*wave*exp(-a*(v.decay+.64*near))*(1-exp(-a*500))*glide(a,v.life,v.life-.088)
+        const pos=v.pan*(1-.44*near)
+        aL+=val*(1-pos);aR+=val*(1+pos)
+      }
+      // Smooth the nonlinear amp and cabinet before mixing the two parts.
+      const cutoff=.185+.17*brightness
+      const blend=sat(drive*3),dirt=1+drive*(5.5+.6*color)
+      ampL+=cutoff*((1-blend)*aL+blend*tanh(dirt*aL)-ampL)
+      ampR+=cutoff*((1-blend)*aR+blend*tanh(dirt*aR)-ampR)
+      cabL+=.35*(ampL-cabL);cabR+=.35*(ampR-cabR)
+      const trim=.448/max(1,dirt)**.57
+      const hitL=cabL*trim,hitR=cabR*trim
+      const lift=part===6||part===7
+      const k=kick<.48?.363*kv*exp(-10.9*kick)*(s((lift?48:51)*kick+2.13*(1-exp(-62*kick)))+
+        (lift?.25*exp(-kick*139)*s(419*kick+2.3*(1-exp(-221*kick))):0)+
+        .18*exp(-80*kick)*s(128*kick+.45*(1-exp(-193*kick)))):0
+      let sn=0,metal=0
+      if(snare<.29){
+        snapLP+=.435*(random()-snapLP)
+        snapHP+=.12*(snapLP-snapHP)
+        sn=sv*((lift?.36:.293)*(snapLP-snapHP)*exp((lift?-17:-21)*snare)+.188*exp(-21*snare)*(
+          s(173*snare+.46*(1-exp(-123*snare)))+.47*s(284*snare)+.27*s(459*snare)))
+      }
+      if(hat<.18){
+        hLP+=.81*(random()-hLP)
+        hHP+=.45*(hLP-hHP)
+        metal=hv*(hLP-hHP)*exp(-hd*hat)*sat((.18-hat)*50)
+      }
+      const toms=tom<.54?.166*exp(-11*tom)*(s(tf*tom+.44*(1-exp(-49*tom)))+.23*s(1.56*tf*tom)):0
+      const chip=chopped(t,sn+.28*(keysL+keysR))
+      const rhythm=k+sn+chip+bassNote*(1-.47*exp(-18*kick))
+      kick+=dt;snare+=dt;hat+=dt;tom+=dt
+      const gate=tail?0:part===8?glide(t-breakTime,2,1.76):sat(t*11)
+      echoL+=.19*(delay[cursor]-echoL)
+      echoR+=.19*(delay[cursor+1]-echoR)
+      const fb=.46+.15*room+(tail?.18:0)
+      delay[cursor]=(.30+.082*room)*(right+cloudR+.19*hitR)*gate+fb*echoR
+      delay[cursor+1]=(.30+.082*room)*(left+cloudL+.19*hitL)*gate+fb*echoL
+      cursor=(cursor+2)%delay.length
+      let sum=0
+      for(let j=0;j<8;j++){
+        damp[j]+=.34*(lines[j][frame%lines[j].length]-damp[j])
+        sum+=damp[j]
+      }
+      const send=.24+.078*room
+      for(let j=0;j<8;j++){
+        const input=j%2?(left+.63*padL+.77*hitL)*gate+echoL:(right+.63*padR+.77*hitR)*gate+echoR
+        lines[j][frame%lines[j].length]=(.88+.035*room+(tail?.046:0))*(.25*sum-damp[j])+
+          send*(input+.34*gate*(sn+toms))*(j<4?1:-1)
+      }
+      frame++
+      left=gate*(left+padL+hitL+rhythm+metal*(1-hp)+toms*(1-tp))+wet*(echoL+.69*(damp[0]+damp[2]-damp[4]-damp[6]))
+      right=gate*(right+padR+hitR+rhythm+metal*(1+hp)+toms*(1+tp))+wet*(echoR+.69*(damp[1]+damp[3]-damp[5]-damp[7]))
+      for(const v of reflections){
+        const a=v.age
+        if(a>.55)continue
+        const f=a*v.pitch
+        const click=gate*v.vol*env(v)*(s(f)+.35*v.shade*s(2.012*f)*exp(-a*13))
+        if(v.pan<0)left+=click
+        else right+=click
+        v.age+=dt
+      }
+      const power=(left*left+right*right)*.5
+      energy+=dt*(power>energy?8:1.5)*(power-energy)
+      const desired=min(2.23,max(.67,.214/sqrt(.004+energy)))
+      if(!tail)gain+=dt*(desired<gain?5:.78)*(desired-gain)
+      const accent=.075*pinkFill(t)
+      out[i]=.92*tanh(left*gain+accent)
+      out[i+1]=.92*tanh(right*gain+accent)
+    }
+  }
+}
+if(typeof module!=='undefined')module.exports=synthesizer
+
+// Keep the real-time synthesizer on the audio thread when supported.
+// The fallback shares the same clock, instrument and feature vector.
+async function playScore(audio, master, read, seed=Date.now()) {
+  if(audio.audioWorklet) {
+    const source = synthesizer.toString() + '\n' + `
+      class Score extends AudioWorkletProcessor {
+        constructor(options) {
+          super()
+          this.fill=synthesizer(sampleRate,options.processorOptions.seed,true)
+          this.params=options.processorOptions.params
+          this.origin=options.processorOptions.origin
+          this.port.onmessage=event=>{this.params=event.data}
+          this.read=()=>this.params
+        }
+        process(inputs,outputs) {
+          const [left,right]=outputs[0]
+          if(currentTime<this.origin) return true
+          if(!this.block || this.block.length!==left.length*2)
+            this.block=new Float32Array(left.length*2)
+          this.fill(this.block,currentTime-this.origin,this.read)
+          for(let i=0;i<left.length;i++){
+            left[i]=this.block[2*i]
+            right[i]=this.block[2*i+1]
+          }
+          return true
+        }
+      }
+      registerProcessor('iridescence',Score)`
+    const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}))
+    try {
+      await audio.audioWorklet.addModule(url)
+      const origin=audio.currentTime+.08
+      const worklet=new AudioWorkletNode(audio,'iridescence',{
+        numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2],
+        processorOptions:{seed,origin,params:read(0)}
+      })
+      worklet.connect(master)
+      setInterval(()=>{
+        if(audio.state==='running') worklet.port.postMessage(read(Math.max(0,audio.currentTime-origin)))
+      },50)
+      return origin
+    } catch(error) {
+      console.warn('Using buffered audio',error)
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+  const synth=synthesizer(audio.sampleRate,seed,true)
+  const origin=audio.currentTime+.08
+  let next=origin
+  function schedule(){
+    if(audio.state!=='running') return
+    if(next<audio.currentTime) next=audio.currentTime+.012
+    while(next<audio.currentTime+.3){
+      const buffer=audio.createBuffer(2,4096,audio.sampleRate)
+      const samples=new Float32Array(8192)
+      const t=next-origin
+      const params=read(t)
+      synth(samples,t,()=>params)
+      for(let c=0;c<2;c++){
+        const data=buffer.getChannelData(c)
+        for(let i=0;i<data.length;i++) data[i]=samples[i*2+c]
+      }
+      const source=audio.createBufferSource()
+      source.buffer=buffer
+      source.connect(master)
+      source.start(next)
+      next+=buffer.duration
+    }
+  }
+  schedule()
+  setInterval(schedule,50)
+  return origin
+}
+
+// The navigator samples the same rotated Mandelbox as the fragment shader.
+function makeField({coeff,middle,detail}){
+  const layers=[coeff,middle,detail].map(([a,b,,scale])=>({
+    ca:Math.cos(a),sa:Math.sin(a),cb:Math.cos(b),sb:Math.sin(b),scale
+  }))
+  const fold=x=>x>1?2-x:x< -1?-2-x:x
+  const outer=x=>x>2.4?4.8-x:x< -2.4?-4.8-x:x
+  return p=>{
+    const radius=Math.sqrt(dot(p,p))
+    const u=Math.min(1,Math.max(0,radius-1.9))
+    const density=u*u*(3-2*u)
+    const px=outer(p[0]),py=outer(p[1]),pz=outer(p[2])
+    let x=px,y=py,z=pz,dr=1
+    for(let j=0;j<16;j++){
+      const {ca,sa,cb,sb,scale}=layers[j<3?0:j<5?1:2]
+      const u=fold(ca*x-sa*y)
+      y=fold(sa*x+ca*y)
+      z=fold(z)
+      const stretch=j<5 ? scale+(2.1-scale)*density : scale
+      const k=stretch/Math.min(1,Math.max(.25,u*u+y*y+z*z))
+      const v=cb*y-sb*z
+      z=(sb*y+cb*z)*k+pz
+      x=u*k+px
+      y=v*k+py
+      dr=dr*k+1
+      if(x*x+y*y+z*z>256)break
+    }
+    return Math.sqrt(x*x+y*y+z*z)/dr
+  }
+}
+const add=(p,v,s=1)=>[p[0]+s*v[0],p[1]+s*v[1],p[2]+s*v[2]]
+const sub=(p,q)=>add(p,q,-1)
+const dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2]
+const length3=v=>Math.sqrt(dot(v,v))
+const unit=v=>{const n=length3(v)||1;return v.map(x=>x/n)}
+const mix=(p,q,s)=>add(p,sub(q,p),s)
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+
+// The camera and color field share one fixed world-space origin.
+const flightSpace={
+  "settings": [
+    7,
+    1.007171884487266,
+    2.255800574547401
+  ],
+  "origin": [
+    1.544729202058226,
+    1.009498778446704,
+    0.33645988266561433
+  ],
+  "look": [
+    -0.7084014060760546,
+    -0.3713365397076854,
+    -0.45550179406864566
+  ],
+  "paint": [
+    2.143611122113432,
+    1.6541115043029295,
+    -0.5751544344818077
+  ]
+}
+const centers={
+  "coeff": [
+    -0.28272100535077554,
+    0.22855658030800924,
+    0,
+    2.982502435856695
+  ],
+  "middle": [
+    -0.28272100535077554,
+    0.22855658030800924,
+    0,
+    2.877502435856695
+  ],
+  "detail": [
+    -0.28272100535077554,
+    0.22855658030800924,
+    0,
+    2.82
+  ]
+}
+
+// Each oscillator runs at a frequency proportional to the square root of a
+// different prime. The three phases per layer drift without a shared period.
+function flightSeed(seed){
+  // Zero is the reference route. Other seeds change the initial phase of
+  // every fold and the steering samples, never the clock rate.
+  let state=seed>>>0
+  const phase=()=>{
+    state^=state<<13;state^=state>>>17;state^=state<<5
+    return (state>>>0)*Math.PI/2147483648
+  }
+  return {phases:Array.from({length:9},phase),heading:phase()}
+}
+function oscillators(seconds,primes,amounts){
+  const frequency=primes.map(p=>2*Math.PI*Math.sqrt(p/100)/seconds)
+  return (center,t,gain,phases,index)=>{
+    const offset=i=>gain*amounts[i]*Math.sin(t*frequency[i]+(phases?.[index+i]??0))
+    return [center[0]+offset(0),center[1]+offset(1),0,
+      Math.min(4.2,Math.max(2,center[3]+offset(2)))]
+  }
+}
+const outerMotion=oscillators(58,[97,103,109],[.048,-.064,.082])
+const middleMotion=oscillators(27,[89,101,113],[.125,.15,-.14])
+const fineMotion=oscillators(14,[83,107,127],[.44,-.50,.195])
+function shapeAt(t,manual={}){
+  const gain=manual.motion??1
+  return {
+    coeff:outerMotion(manual.coeff||centers.coeff,t,gain,manual.phases,0),
+    middle:middleMotion(manual.middle||centers.middle,t,gain,manual.phases,3),
+    detail:fineMotion(manual.detail||centers.detail,t,gain,manual.phases,6),
+    paint:flightSpace.paint
+  }
+}
+
+// Sample a coarse depth map once per waypoint. Prefer a mix of near and far
+// surfaces, with a slight downward bias when the view is equally good.
+function framing(p,front,side,field,zoom){
+  const up=unit(cross(side,front)),right=cross(front,up)
+  const probes=[]
+  for(let y=-3;y<=3;y++)for(let x=-4;x<=4;x++){
+    const vx=x*.43/zoom,vy=y*.36/zoom
+    const ray=unit(add(add(front,right,vx),up,vy))
+    let l=0
+    for(let i=0;i<24 && l<1.5;i++){
+      const gap=field(add(p,ray,l))
+      if(gap<l*.025)break
+      l+=.78*gap
+    }
+    probes.push({vx,vy,depth:Math.log(l+.001),far:Math.min(1,l/.9)})
+  }
+  let dx=0,dy=0,total=0
+  for(const yaw of [-.24,0,.24])for(const pitch of [-.24,-.06,.16]){
+    let sum=0,mean=0,square=0,far=0
+    for(const v of probes){
+      const w=Math.exp(-4*(v.vx-yaw)**2-9*(v.vy-pitch)**2)
+      sum+=w
+      mean+=w*v.depth
+      square+=w*v.depth*v.depth
+      far+=w*v.far
+    }
+    const spread=Math.sqrt(Math.max(0,square/sum-(mean/sum)**2))
+    const score=spread-.85*far/sum-.8*(yaw*yaw+(pitch+.15)**2)
+    const w=Math.exp(6*score)
+    dx+=w*yaw;dy+=w*pitch;total+=w
+  }
+  return [dx/total,dy/total]
+}
+
+function navigatorFor(manual={}){
+  const {settings,origin,look}=flightSpace
+  const modelAt=t=>shapeAt(t,manual)
+  const fieldAt=t=>makeField(modelAt(t))
+  let lastView
+  let pos=origin,dir=unit(look),right=unit(cross(dir,[0,0,1]))
+  const speed=.024, step=.012
+  let clearance=1, serial=0, end=0
+  const history=[], spans=[], points=[origin]
+  let avoid=null, retryAfter=0, retryStart=0, attempts=0
+  let retune=false
+  // Rebuild a few seconds of the unseen route before a narrowing passage
+  // can force a U-turn. The camera never samples the discarded spans.
+  const reserve=step*12
+  function plan(){
+    const up=cross(right,dir)
+    // The last control point lies just beyond the last completed span.
+    const tip=spans.length ? spans[spans.length-1].tip : origin
+    const remaining=length3(sub(pos,tip))
+    const arrival=(end+remaining)/speed
+    const gapHere=fieldAt(arrival)(pos)
+    const blocked=gapHere<.0045 && attempts<3 && end>retryStart+reserve*.6
+    if(gapHere<.006 && (end>=retryAfter || blocked) && end>reserve && spans.length>9){
+      if(end>=retryAfter){
+        attempts=0
+        retryStart=end-reserve
+      }
+      attempts++
+      avoid=pos
+      retryAfter=Math.max(retryAfter,end+reserve*.5)
+      const cutoff=Math.max(end-reserve,retryStart)
+      while(spans.length>1 && spans[spans.length-1].end>cutoff){
+        spans.pop()
+        history.pop()
+        serial--
+      }
+      const last=spans[spans.length-1]
+      end=last.end
+      right=last.right
+      dir=last.dir
+      points.splice(0,points.length,...last.controls)
+      pos=points[2]
+      return
+    }
+    if(end>retryAfter+reserve)avoid=null
+    const stride=Math.min(step,Math.max(.0003,gapHere*1.25))
+    const target=.015*clearance*Math.exp(.42*Math.sin(serial*.11+2))
+    // Reuse each predicted field across all 65 candidate paths.
+    const probes=[.5,1,2,3,4,5,6].map(n=>({n,field:fieldAt(arrival+n*stride/speed)}))
+    const far=Math.min(.36,gapHere*2)
+    const distant=gapHere>target*1.5 ? fieldAt(arrival+far/speed) : null
+    let best=Infinity, next
+    // Check curved continuations to steer clear of closing tunnels.
+    for(let k=0;k<65;k++){
+      const angle=k*2.399963+serial*.217+(manual.heading||0)+(avoid ? (attempts-1)*1.2 : 0)
+      const turn=(gapHere<.006?.7:.32)*(k/64)**.8
+      const side=add(right.map(x=>x*Math.cos(angle)),up,Math.sin(angle))
+      const steer=a=>{
+        const c=Math.cos(a)
+        return add(dir.map(x=>c*x),side,Math.sin(a))
+      }
+      const v=steer(turn)
+      let cost=turn*turn*7
+      let pt=pos,heading=v
+      for(const {n,field} of probes){
+        if(n>1 && n<=4)heading=steer(turn*n)
+        pt=add(pt,heading,n<=1?stride*.5:stride)
+        const gap=field(pt)
+        const margin=.007+.0012*n
+        cost+=Math.max(0,1-gap/margin)**2*45/n
+        cost+=Math.abs(Math.log((gap+.0001)/target))*(n<2?.15:n<5?.55:.35)
+      }
+      if(distant){
+        const horizon=distant(add(pos,v,far))
+        cost+=Math.min(1,gapHere/target-1.5)*3*horizon/gapHere
+      }
+      const probe=add(pos,v,3*stride)
+      if(avoid){
+        const delta=sub(pt,avoid)
+        cost+=24*attempts*Math.exp(-dot(delta,delta)/.005)
+      }
+      cost+=Math.max(0,length3(probe)-1.95)*24
+      for(let j=history.length-7;j>=0;j-=3){
+        const delta=sub(probe,history[j])
+        cost+=2*Math.max(0,1-dot(delta,delta)/(16*stride*stride))
+      }
+      if(cost<best){best=cost;next=v}
+    }
+    // In a cul-de-sac, probe the full sphere before committing the bend.
+    if(gapHere<.002){
+      let bestExit=-Infinity
+      for(let j=0;j<64;j++){
+        const z=(j+.5)/32-1, radius=Math.sqrt(1-z*z)
+        const v=[radius*Math.cos(j*2.4),radius*Math.sin(j*2.4),z]
+        const gain=probes[1].field(add(pos,v,stride))/gapHere+.24*dot(dir,v)
+        if(gain>bestExit){bestExit=gain;next=v}
+      }
+    }
+    history.push(pos)
+    if(history.length>320)history.shift()
+    dir=next
+    right=unit(add(right,dir,-dot(right,dir)))
+    if(!serial)points.unshift(add(origin,dir,-stride))
+    pos=add(pos,dir,stride)
+    points.push(pos)
+    serial++
+    if(points.length<4)return
+    // Convert a uniform cubic B-spline span to Bézier control points.
+    const [a,b,c,d]=points
+    points.shift()
+    const p=mix(b,mix(a,c,.5),1/3),q=mix(b,c,1/3)
+    const r=mix(b,c,2/3),s=mix(c,mix(b,d,.5),1/3)
+    const curve=t=>mix(mix(mix(p,q,t),mix(q,r,t),t),mix(mix(q,r,t),mix(r,s,t),t),t)
+    const arc=[end]
+    let last=p
+    for(let i=1;i<=32;i++){
+      const pt=curve(i/32)
+      end+=length3(sub(pt,last))
+      arc.push(end)
+      last=pt
+    }
+    spans.push({arc,curve,end,right,tip:s,tangent:unit(sub(s,r)),dir,controls:points.slice()})
+  }
+  function at(distance){
+    const {arc,curve}=spans.find(span=>span.end>=distance)
+    let i=1
+    while(arc[i]<distance)i++
+    return curve((i-1+(distance-arc[i-1])/(arc[i]-arc[i-1]))/32)
+  }
+  function sample(t,yaw=0,pitch=0){
+    const distance=t*speed
+    // Keep the active Bézier segment and its tangent. Once a slider is
+    // released, plan the unseen path against the new geometry.
+    if(retune){
+      while(spans.length>1 && spans[spans.length-2].end>distance){
+        spans.pop()
+        history.pop()
+        serial--
+      }
+      const last=spans[spans.length-1]
+      if(last){
+        end=last.end
+        right=last.right
+        dir=last.dir
+        points.splice(0,points.length,...last.controls)
+        pos=points[2]
+      }
+      avoid=null
+      retryAfter=retryStart=end+reserve
+      attempts=0
+      retune=false
+    }
+    while(end<distance+step*10+reserve)plan()
+    while(spans[0].end<distance-step*9)spans.shift()
+    const shape=modelAt(t)
+    const p=at(distance),gap=makeField(shape)(p)
+    // Average tangents over a smooth window in arc length, independent of FPS.
+    let sum=[0,0,0],lateral=[0,0,0],last=at(Math.max(0,distance-step*6))
+    for(let j=-5;j<=8;j++){
+      const x=Math.max(0,distance+j*step)
+      const pt=at(x)
+      const weight=Math.exp(-((j-1)**2)/9)
+      sum=add(sum,sub(pt,last),weight)
+      last=pt
+    }
+    let dx=0,dy=0,total=0
+    for(const span of spans){
+      const offset=(span.end-distance)/step
+      lateral=add(lateral,span.right,Math.exp(-((offset-2)**2)/9))
+      // Delay the depth probes until this span can no longer be discarded.
+      if(Math.abs(offset)>8.5)continue
+      span.gaze ??= framing(span.tip,span.tangent,span.right,fieldAt(span.end/speed),settings[2])
+      const w=Math.exp(-((offset-.6)**2)/8)
+      dx+=w*span.gaze[0];dy+=w*span.gaze[1];total+=w
+    }
+    const tangent=unit(sum)
+    const vertical=unit(cross(lateral,tangent))
+    let r=unit(cross(tangent,vertical))
+    const turn=(a,b,angle)=>add(a.map(x=>x*Math.cos(angle)),b,Math.sin(angle))
+    let front=turn(turn(tangent,r,dx/total),vertical,dy/total)
+    r=unit(cross(front,vertical))
+
+    // Limit automatic pan and roll in tight bends without delaying manual input.
+    if(lastView){
+      const limit=.72*(t-lastView.time)
+      const prev=lastView.front
+      const alignment=dot(prev,front)
+      if(limit<Math.PI && alignment<Math.cos(limit)){
+        const offset=add(front,prev,-alignment)
+        front=turn(prev,length3(offset)>1e-8?unit(offset):lastView.right,limit)
+      }
+      const oldRight=unit(add(lastView.right,front,-dot(lastView.right,front)))
+      const oldUp=cross(oldRight,front)
+      const rollDelta=Math.atan2(dot(r,oldUp),dot(r,oldRight))
+      if(Math.abs(rollDelta)>limit)r=turn(oldRight,oldUp,Math.sign(rollDelta)*limit)
+      else r=unit(add(r,front,-dot(r,front)))
+    }
+    lastView={front,right:r,time:t}
+    const u=cross(r,front)
+    const view=unit(turn(turn(front,r,yaw),u,pitch))
+    r=unit(cross(view,u))
+    const basis=unit(cross(view,[0,0,1]))
+    const roll=Math.atan2(dot(r,cross(basis,view)),dot(r,basis))
+    const beacon=add(add(p,tangent,gap*6),r,1.38*gap*Math.sin(.18*t))
+    return {shape,pos:p,dir:view,roll,beacon,gap,depth:Math.min(1,Math.max(0,Math.log(.16/gap)/5))}
+  }
+  sample.setClearance=value=>{clearance=value}
+  sample.retune=()=>{retune=true}
+  return sample
+}
+
+if(typeof module!=='undefined')module.exports={flightSeed,flightSpace,navigatorFor}
+
+// Three spatial regions per palette. Each row gives the base, shadow and vein colors.
+const palettes=[
+  "046EED FE470B 03CCD8 4C2490 A21339 045782 AAE8FF FFC842 DFFFF0", // 群青と朱
+  "00E29B 4526DE FF7325 0080B4 E53089 D71921 E8FC7A 6FF0FF FFEA7F", // 孔雀
+  "6F2EFF 0DD0FE F82082 3802AB 148376 7C0CB3 FD925E A3F393 FFC748", // ネオン
+  "A4F22D 8234D8 05D4CC 03946C DF0B92 0457CA FDFF91 77EEFF D8F04A", // 極光
+  "1FD3E9 AD92FC E28071 3E50A0 D8278D D33B4D FFF4C4 FFB67E AEFFED", // 真珠
+  "FE3309 FDB221 A1134F 8A0941 C52713 352688 FFA84A FFF8DB FD8053", // 溶岩
+].map(row=>row.split(' ').map((hex,i)=>
+  [0,2,4].map(j=>(parseInt(hex.slice(j,j+2),16)/255)**2.35*(i>=6?1.34:1))
+))
+
+// Match the shader's broad regions at the listener. The orbit colors are local
+// to surfaces and deliberately excluded from this slow musical control.
+function regionAt(p,origin){
+  const q=sub(p,origin)
+  const [x,y,z]=q
+  const ripple=.62*Math.sin(7*y+Math.sin(5*z))+.45*Math.sin(7*z+Math.sin(5*x))+
+    .36*Math.sin(7*x+Math.sin(5*y))
+  const r=length3(q)
+  const radius=3.65*Math.min(r,.70)+2.4*Math.log(1+1.52*Math.max(0,r-.70))
+  return (radius+.23*ripple-.36+6)%6
+}
+
+function soundField(view,origin,yaw){
+  const {dir,pos,depth,shape,roll}=view
+  const field=makeField(shape)
+  // Match the rolled camera basis in sampleScene. Probe only at audio control
+  // rate so the audio thread never waits for a GPU readback.
+  const right=unit(cross(dir,[0,0,1])),up=cross(right,dir)
+  const a=Math.cos(roll),b=Math.sin(roll)
+  let space=0,left=0,rightSide=0,leftY=0,rightY=0
+  for(const x of [-.9,0,.9])for(const y of [-.56,0,.56]){
+    const ray=unit(add(add(dir,right,a*x-b*y),up,b*x+a*y))
+    let l=0
+    for(let i=0;i<40 && l<1.6;i++){
+      const gap=field(add(pos,ray,l))
+      if(gap<.013*l)break
+      l+=.74*gap
+    }
+    const distance=Math.min(1,Math.log(1+14*l)/3.15)
+    space+=distance*(x===0 && y===0 ? 2 : 1)/10
+    // Independent screen columns allow two nearby walls to speak together.
+    const contact=Math.min(1,Math.max(0,(.56-distance)/.42))
+    if(x<0){left+=contact/3;leftY+=contact*y/.56}
+    if(x>0){rightSide+=contact/3;rightY+=contact*y/.56}
+  }
+  return [depth,Math.sin(yaw),space,regionAt(pos,origin),left,rightSide,leftY,rightY]
+}
+
+// Sliders show absolute values. Keep full precision on axes the user did not touch.
+function setupTuning($,manual,soundMix,refresh){
+  const edit=$('#tune'),layer=$('#layer'),status=$('#editState')
+  const sliders=[0,1,2].map(i=>$('#edit'+i))
+  const cache={}
+  const radians=Math.PI/180
+  const geometry=[
+    ['XY 回転',-90,90,.05,'°'],['YZ 回転',-120,120,.05,'°'],['拡大率',2,3.8,.005,'×']
+  ]
+  const music=[
+    ['壁の感度',0,200,1,'%'],['残響',0,180,1,'%'],['音色',-100,100,1,''],['歪み',0,250,1,'%']
+  ]
+  const description=()=>layer.value==='mix'?
+    '壁の接近音は画面内の位置に対応します。音色の初期値は0です。':
+    '3本で変化の中心を調整します。変化幅を0%にすると形を固定できます。'
+  let current
+  function values(){
+    if(layer.value==='mix')return soundMix.map(x=>x*100)
+    const [x,y,,scale]=manual[layer.value]||centers[layer.value]
+    return [x/radians,y/radians,scale]
+  }
+  function display(){
+    if(!current || !edit.open)return
+    const data=values(),spec=layer.value==='mix'?music:geometry
+    if(spec===music){
+      $('#drive').value=data[3]
+      $('#driveValue').value=Math.round(data[3])+'%'
+    }
+    sliders.forEach((slider,i)=>{
+      slider.value=data[i]
+      $('#value'+i).value=data[i].toFixed(spec===music?0:i===2?3:2)+spec[i][4]
+    })
+  }
+  function apply(data){
+    if(layer.value==='mix'){
+      data.forEach((v,i)=>soundMix[i]=v/100)
+    }else{
+      manual[layer.value]=[data[0]*radians,data[1]*radians,0,data[2]]
+      refresh(false)
+    }
+    display()
+    status.textContent=description()
+  }
+  function select(){
+    if(!edit.open)return
+    const spec=layer.value==='mix'?music:geometry
+    $('#amp').hidden=spec!==music
+    sliders.forEach((slider,i)=>{
+      const [name,min,max,step]=spec[i]
+      $('#label'+i).textContent=name
+      Object.assign(slider,{min,max,step})
+    })
+    const key='Dive.v1.'+layer.value
+    try{
+      const saved=JSON.parse(localStorage.getItem(key))
+      if(Array.isArray(saved)&&saved.length===spec.length&&saved.every((v,i)=>
+        Number.isFinite(v)&&v>=spec[i][1]&&v<=spec[i][2]))cache[key]=saved
+    }catch{} // File URLs may have no persistent storage.
+    $('#recall').disabled=!cache[key]
+    $('#store').onclick=()=>{
+      cache[key]=values()
+      $('#recall').disabled=false
+      try{
+        localStorage.setItem(key,JSON.stringify(cache[key]))
+        status.textContent='この項目の値を記録しました。'
+      }catch{status.textContent='このページを開いている間だけ記録します。'}
+    }
+    $('#recall').onclick=()=>{
+      apply(cache[key])
+      if(spec===geometry)refresh(true)
+    }
+    status.textContent=description()
+    display()
+  }
+  sliders.forEach((slider,i)=>{
+    slider.oninput=()=>{
+      const data=values()
+      data[i]=Number(slider.value)
+      apply(data)
+    }
+    slider.onchange=()=>{if(layer.value!=='mix')refresh(true)}
+  })
+  $('#undo').onclick=()=>{
+    if(layer.value==='mix')apply([100,100,0,100])
+    else{
+      delete manual[layer.value]
+      refresh(true)
+      status.textContent=description()
+    }
+  }
+  $('#drive').oninput=()=>{
+    soundMix[3]=Number($('#drive').value)/100
+    $('#driveValue').value=$('#drive').value+'%'
+  }
+  $('#motion').oninput=()=>{
+    manual.motion=Number($('#motion').value)/100
+    $('#amount').value=$('#motion').value+'%'
+    refresh(false)
+  }
+  $('#motion').onchange=()=>refresh(true)
+  edit.ontoggle=layer.onchange=select
+  return shape=>{
+    current=shape
+    if(!manual[layer.value]&&layer.value!=='mix')display()
+  }
+}
+
+const $=s=>document.querySelector(s)
+const canvas=$('canvas')
+const gl=canvas.getContext('webgl2',{powerPreference:'high-performance',alpha:false,antialias:false})
+const controls=$('#controls')
+let time=0,paused=false,yaw=0,pitch=0,dirty=true,prev=null,base=null,count=0,audio,master
+let route,listener,shape,lastReadout,soundStart=0
+const fps=$('#fps'),fpsLimit=$('#fpsLimit'),showFps=$('#showFps')
+let drag,hideAfter=null
+function showControls(){
+  hideAfter=null
+  document.body.classList.remove('hide')
+}
+function hideControls(){
+  controls.open=false
+  hideAfter=Infinity
+  document.body.classList.add('hide')
+}
+for(const event of ['pointermove','pointerdown','input','change','focusin','fullscreenchange'])
+  document.addEventListener(event,showControls,{passive:true})
+document.addEventListener('keydown',e=>{
+  if(e.code!=='KeyH')showControls()
+})
+function updateControls(now,playing){
+  if(hideAfter===Infinity)return
+  if(!playing||controls.open||drag){
+    hideAfter=null
+    return
+  }
+  if(hideAfter===null)hideAfter=now+3000
+  if(now>=hideAfter)hideControls()
+}
+let interval=0,nextFrame=null
+function resetFrames(){
+  base=nextFrame=null
+  count=0
+  fps.textContent=paused?'停止中':'計測中'
+}
+fpsLimit.onchange=()=>{
+  const limit=Number(fpsLimit.value)
+  interval=limit>0?1000/limit:0
+  resetFrames()
+}
+fpsLimit.onchange()
+try{showFps.checked=localStorage.getItem('Dive.showFps')!=='0'}catch{}
+fps.hidden=!showFps.checked
+showFps.onchange=()=>{
+  fps.hidden=!showFps.checked
+  try{localStorage.setItem('Dive.showFps',showFps.checked?'1':'0')}catch{}
+}
+const requested=window.location?.search.match(/[?&]seed=(\d+)(&|$)/)
+const seed=requested?Number(requested[1])>>>0:Math.floor(Math.random()*4294967296)
+const manual=flightSeed(seed),soundMix=[1,1,0,1]
+$('#replay').textContent='シード '+seed+' で再生'
+$('#replay').href='?seed='+seed
+const showTuning=setupTuning($,manual,soundMix,replan=>{
+  if(replan)route.retune()
+  lastReadout=-Infinity
+  dirty=true
+})
+function showShape(now){
+  if(now-lastReadout<100)return
+  lastReadout=now
+  showTuning(shape)
+  const {coeff,middle,detail}=shape
+  const degrees=x=>(x*180/Math.PI).toFixed(2)+'°'
+  const row=([a,b,,s])=>degrees(a)+'  '+degrees(b)+'  ×'+s.toFixed(2)
+  $('#params').textContent=`反復　  XY回転　 YZ回転　 拡大率\n1–3　  ${row(coeff)}\n4–5　  ${row(middle)}\n6–16　${row(detail)}`
+}
+function initFlight(){
+  if(!gl)throw Error('WebGL 2 が利用できません。Edge または Chrome で開いてください。')
+  const ext=gl.getExtension('WEBGL_debug_renderer_info')
+  $('#device').textContent=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'
+  const program=gl.createProgram()
+  for(const [type,source] of [[gl.FRAGMENT_SHADER,fragment],[gl.VERTEX_SHADER,
+    `#version 300 es
+    void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}`]]){
+    const shader=gl.createShader(type)
+    gl.shaderSource(shader,source)
+    gl.compileShader(shader)
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))
+    gl.attachShader(program,shader)
+  }
+  gl.linkProgram(program)
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+  gl.useProgram(program)
+  route=navigatorFor(manual)
+  route.setClearance(Number($('#clearance').value))
+  lastReadout=-Infinity
+  shape=shapeAt(0,manual)
+  const region=gl.getUniformLocation(program,'regional')
+  const journey=gl.getUniformLocation(program,"journey")
+  const pigments=['ground','shadow','filament'].map(k=>gl.getUniformLocation(program,k+'[0]'))
+  $('#palette').onchange=()=>{
+    const choice=Number($('#palette').value)
+    const colors=palettes[choice-1]
+    gl.uniform1i(region,choice?1:0)
+    gl.uniform1i(journey,choice===7?1:0)
+    if(colors) pigments.forEach((loc,i)=>gl.uniform3fv(loc,colors.slice(3*i,3*i+3).flat()))
+    dirty=true
+  }
+  $('#palette').onchange()
+  const aa=gl.getUniformLocation(program,'aaCount')
+  $('#aa').onchange=()=>{
+    gl.uniform1i(aa,Number($('#aa').value))
+    dirty=true;resetFrames()
+  }
+  $('#aa').onchange()
+  const names=['resolution','eye','look','settings','paint','beacon','motion','coeff','lamp','middle','detail','departure']
+  const loc=names.map(k=>gl.getUniformLocation(program,k))
+  function resize(){
+    const aspect=innerWidth/innerHeight
+    const h=Math.min(+$('#size').value,Math.floor(4096/aspect))
+    canvas.height=h;canvas.width=Math.round(h*aspect)
+    gl.viewport(0,0,canvas.width,h)
+    gl.uniform2f(loc[0],canvas.width,h)
+    $('#res').textContent=canvas.width+' × '+h
+    dirty=true;resetFrames()
+  }
+  window.onresize=$('#size').onchange=resize
+  resize()
+  function draw(now){
+    const waiting=audio&&audible&&audio.currentTime<soundStart
+    const playing=!paused&&!waiting
+    updateControls(now,playing)
+    // Keep the flight clock running on skipped display refreshes.
+    if(playing&&prev!==null)time+=Math.min(.25,(now-prev)/1000)*Number($('#speed').value)
+    prev=playing?now:null
+    if(time<3){
+      const elapsed=audio&&audible?audio.currentTime-soundStart:time*2
+      canvas.style.opacity=waiting?.45:Math.min(1,.45+.55*Math.max(0,elapsed)/2.4)
+    }else if(canvas.style.opacity!=='1')canvas.style.opacity='1'
+    if(playing){
+      if(interval&&nextFrame!==null&&now+.5<nextFrame){
+        requestAnimationFrame(draw)
+        return
+      }
+      // Keep fractional deadlines, e.g. alternating 2 and 3 refreshes at 24/60.
+      if(nextFrame===null||now-nextFrame>=interval)nextFrame=now
+      nextFrame+=interval
+    }
+    if(playing||dirty){
+      const settings=flightSpace.settings
+      const v=route(time,yaw,pitch)
+      shape=v.shape
+      if(controls.open)showShape(now)
+      const {coeff,paint}=shape
+      listener=v
+      ;[v.pos,v.dir,settings,paint,v.beacon].forEach((a,i)=>gl.uniform3fv(loc[i+1],a))
+      gl.uniform2f(loc[6],v.roll,v.depth)
+      gl.uniform3fv(loc[11],flightSpace.origin)
+      gl.uniform4fv(loc[7],coeff)
+      gl.uniform4fv(loc[9],shape.middle)
+      gl.uniform4fv(loc[10],shape.detail)
+      gl.uniform4f(loc[8],0,0,0,.85*v.gap)
+      gl.drawArrays(gl.TRIANGLES,0,3)
+      dirty=false
+      if(playing){
+        if(base===null)base=now
+        else if(++count && now-base>=1000){
+          fps.textContent=(1000*count/(now-base)).toFixed(1)+' FPS'
+          count=0;base=now
+        }
+      }
+    }
+    requestAnimationFrame(draw)
+  }
+  $('aside').textContent=''
+  requestAnimationFrame(draw)
+}
+controls.ontoggle=()=>{
+  if(controls.open && shape){
+    lastReadout=-Infinity
+    showShape(performance.now())
+  }
+}
+$('#speed').oninput=()=>$('output').value=Number($('#speed').value).toFixed(1)+'×'
+$('#clearance').onchange=()=>route.setClearance(Number($('#clearance').value))
+canvas.ondblclick=()=>{yaw=pitch=0;dirty=true}
+$('#pause').onclick=()=>{
+  paused=!paused;prev=null;resetFrames()
+  $('#pause').textContent=paused?'再生':'停止'
+  if(paused)audio?.suspend()
+  else resumeSound()
+}
+let audible=true
+const sound=$('#sound')
+function setVolume(){
+  sound.textContent=audible?'音 ON':'音 OFF'
+  sound.setAttribute('aria-pressed',String(audible))
+  if(master)master.gain.setTargetAtTime(audible?.5:0,audio.currentTime,.05)
+}
+function resumeSound(){
+  if(audio && !paused && (audible||master) && audio.state==='suspended')
+    audio.resume().catch(console.warn)
+}
+function initSound(){
+  if(!window.AudioContext){sound.disabled=true;sound.textContent='音声非対応';return}
+  audio=new AudioContext()
+  soundStart=Infinity
+  const play=$('#start')
+  play.hidden=audio.state==='running'
+  play.onclick=resumeSound
+  // Browser autoplay can leave the context suspended. Start the score once
+  // the clock runs, using the camera position at that instant.
+  function start(){
+    if(master || audio.state!=='running' || paused || !audible)return
+    play.hidden=true
+    master=audio.createGain()
+    master.gain.value=0
+    master.connect(audio.destination)
+    setVolume()
+    playScore(audio,master,()=>{
+      const field=listener?soundField(listener,flightSpace.origin,yaw):[.4,0,.5,0,0,0,0,0]
+      return field.concat(soundMix)
+    },seed).then(origin=>{soundStart=origin}).catch(error=>{
+      soundStart=0
+      sound.textContent='音声エラー'
+      console.error(error)
+    })
+  }
+  audio.onstatechange=start
+  sound.onclick=()=>{
+    audible=!audible
+    setVolume()
+    play.hidden=!audible||!!master
+    if(!audible)soundStart=0
+    if(audible){resumeSound();start()}
+  }
+  function unlock(event){
+    if(event.target!==sound && event.target!==play)resumeSound()
+  }
+  for(const event of ['pointerdown','touchend','keydown','click'])
+    document.addEventListener(event,unlock,true)
+  start()
+}
+const full=$('#full')
+full.hidden=!document.documentElement.requestFullscreen || document.fullscreenEnabled===false
+full.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
+document.onfullscreenchange=()=>{
+  const label=document.fullscreenElement?'全画面を終了':'全画面にする'
+  full.setAttribute('aria-label',label)
+  full.title=label+' (F)'
+}
+$('#hide').onclick=hideControls
+canvas.onpointerdown=e=>{
+  controls.open=false
+  canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]
+}
+canvas.onlostpointercapture=()=>{drag=null}
+canvas.onpointermove=e=>{
+  if(!drag||!canvas.hasPointerCapture(e.pointerId))return
+  yaw+=(drag[0]-e.clientX)/innerHeight
+  pitch=Math.max(-.88,Math.min(.88,pitch+(e.clientY-drag[1])/innerHeight))
+  drag=[e.clientX,e.clientY];dirty=true
+}
+window.onkeydown=e=>{
+ if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.code==='Escape')controls.open=false
+ if(e.code==='Space' && e.target.matches('button,summary,select,input'))return
+ if(e.code==='Space'){e.preventDefault();$('#pause').click()}
+ if(e.code==='KeyM')$('#sound').click()
+ if(e.code==='KeyH')document.body.classList.contains('hide')?showControls():hideControls()
+ if(e.code==='KeyF')$('#full').click()
+}
+document.onvisibilitychange=()=>{prev=null;resetFrames();showControls()}
+try{initFlight();initSound()}catch(e){$('aside').textContent=e.message}
+
+</script></html>
